@@ -73,10 +73,7 @@
         </div>
 
         <!-- Enlaces adicionales -->
-        <div class="login-footer">
-          <a href="#" class="footer-link">¿Olvidaste tu contraseña?</a>
-          <a href="#" class="footer-link">Crear cuenta</a>
-        </div>
+        
       </div>
     </div>
   </div>
