@@ -15,11 +15,20 @@
         <div class="header-right">
           <div class="user-info" v-if="usuario">
             <div class="user-avatar">
-              <i class="fas fa-user"></i>
+              <i class="fas fa-user-shield"></i>
             </div>
             <div class="user-details">
-              <span class="user-name">{{ usuario.firstName }} {{ usuario.lastName }}</span>
+              <span class="user-name">{{ usuario.firstName || 'Admin' }} {{ usuario.lastName || 'Usuario' }}</span>
               <span class="user-role">Administrador</span>
+            </div>
+          </div>
+          <div class="user-info" v-else>
+            <div class="user-avatar">
+              <i class="fas fa-user-shield"></i>
+            </div>
+            <div class="user-details">
+              <span class="user-name">Administrador</span>
+              <span class="user-role">Sistema</span>
             </div>
           </div>
           <button class="logout-btn" @click="logout">
@@ -51,8 +60,8 @@
                 <i class="fas fa-user-check"></i>
               </div>
               <div class="stat-info">
-                <h3 class="stat-number">{{ usuarios ? usuarios.filter(u => u.active).length : 0 }}</h3>
-                <p class="stat-label">Usuarios Activos</p>
+                <h3 class="stat-number">{{ usuarios ? usuarios.filter(u => u.age >= 18).length : 0 }}</h3>
+                <p class="stat-label">Mayores de Edad</p>
               </div>
             </div>
             
@@ -102,17 +111,19 @@
             <table class="users-table">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Nombre</th>
-                  <th>Apellido</th>
-                  <th>Email</th>
-                  <th>Teléfono</th>
-                  <th>Acciones</th>
+                  <th class="th-id">ID</th>
+                  <th class="th-name">Nombre</th>
+                  <th class="th-lastname">Apellido</th>
+                  <th class="th-email">Email</th>
+                  <th class="th-phone">Teléfono</th>
+                  <th class="th-username">Usuario</th>
+                  <th class="th-age">Edad</th>
+                  <th class="th-actions">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 <tr 
-                  v-for="usuario in filteredUsers" 
+                  v-for="usuario in paginatedUsers" 
                   :key="usuario.id" 
                   class="user-row"
                   @click="editUser(usuario.id)"
@@ -122,17 +133,58 @@
                   <td class="user-lastname">{{ usuario.lastName }}</td>
                   <td class="user-email">{{ usuario.email }}</td>
                   <td class="user-phone">{{ usuario.phone }}</td>
+                  <td class="user-username">{{ usuario.username }}</td>
+                  <td class="user-age">{{ usuario.age }}</td>
                   <td class="user-actions">
-                    <button class="action-btn edit-btn" @click.stop="editUser(usuario.id)">
+                    <button class="action-btn edit-btn" @click.stop="editUser(usuario.id)" title="Editar">
                       <i class="fas fa-edit"></i>
                     </button>
-                    <button class="action-btn view-btn" @click.stop="viewUser(usuario.id)">
+                    <button class="action-btn view-btn" @click.stop="viewUser(usuario.id)" title="Ver">
                       <i class="fas fa-eye"></i>
+                    </button>
+                    <button class="action-btn delete-btn" @click.stop="deleteUser(usuario.id)" title="Eliminar">
+                      <i class="fas fa-trash"></i>
                     </button>
                   </td>
                 </tr>
               </tbody>
             </table>
+            
+            <!-- Paginación -->
+            <div class="pagination-container" v-if="totalPages > 1">
+              <div class="pagination-info">
+                Mostrando {{ startIndex + 1 }}-{{ endIndex }} de {{ filteredUsers.length }} usuarios
+              </div>
+              <div class="pagination-controls">
+                <button 
+                  class="pagination-btn" 
+                  :disabled="currentPage === 1"
+                  @click="changePage(currentPage - 1)"
+                >
+                  <i class="fas fa-chevron-left"></i>
+                </button>
+                
+                <div class="page-numbers">
+                  <button 
+                    v-for="page in visiblePages" 
+                    :key="page"
+                    class="page-number"
+                    :class="{ active: page === currentPage }"
+                    @click="changePage(page)"
+                  >
+                    {{ page }}
+                  </button>
+                </div>
+                
+                <button 
+                  class="pagination-btn" 
+                  :disabled="currentPage === totalPages"
+                  @click="changePage(currentPage + 1)"
+                >
+                  <i class="fas fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -162,7 +214,9 @@ export default {
       usuarios: null,
       usuario: null,
       searchTerm: '',
-      loading: false
+      loading: false,
+      currentPage: 1,
+      itemsPerPage: 10
     };
   },
   computed: {
@@ -176,9 +230,43 @@ export default {
           user.lastName.toLowerCase().includes(searchLower) ||
           user.email.toLowerCase().includes(searchLower) ||
           user.phone.includes(searchLower) ||
+          user.username.toLowerCase().includes(searchLower) ||
           user.id.toString().includes(searchLower)
         );
       });
+    },
+    
+    totalPages() {
+      return Math.ceil(this.filteredUsers.length / this.itemsPerPage);
+    },
+    
+    startIndex() {
+      return (this.currentPage - 1) * this.itemsPerPage;
+    },
+    
+    endIndex() {
+      return Math.min(this.startIndex + this.itemsPerPage, this.filteredUsers.length);
+    },
+    
+    paginatedUsers() {
+      return this.filteredUsers.slice(this.startIndex, this.endIndex);
+    },
+    
+    visiblePages() {
+      const pages = [];
+      const maxVisible = 5;
+      let start = Math.max(1, this.currentPage - Math.floor(maxVisible / 2));
+      let end = Math.min(this.totalPages, start + maxVisible - 1);
+      
+      if (end - start + 1 < maxVisible) {
+        start = Math.max(1, end - maxVisible + 1);
+      }
+      
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      
+      return pages;
     }
   },
   methods: {
@@ -197,6 +285,17 @@ export default {
     viewUser(id) {
       console.log('Ver usuario con ID:', id);
       // Aquí puedes implementar la vista de usuario
+    },
+    
+    deleteUser(id) {
+      if (confirm('¿Estás seguro de que quieres eliminar este usuario?')) {
+        console.log('Eliminar usuario con ID:', id);
+        // Aquí puedes implementar la eliminación
+      }
+    },
+    
+    changePage(page) {
+      this.currentPage = page;
     },
     
     logout() {
@@ -236,6 +335,11 @@ export default {
       } finally {
         this.loading = false;
       }
+    }
+  },
+  watch: {
+    searchTerm() {
+      this.currentPage = 1; // Resetear a la primera página cuando se busque
     }
   },
   mounted() {
@@ -521,6 +625,7 @@ export default {
 .users-table {
   width: 100%;
   border-collapse: collapse;
+  min-width: 800px;
 }
 
 .users-table th {
@@ -531,12 +636,56 @@ export default {
   color: #2d3748;
   border-bottom: 2px solid #e2e8f0;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .users-table td {
   padding: 1rem;
   border-bottom: 1px solid #e2e8f0;
   font-size: 14px;
+  vertical-align: middle;
+}
+
+/* Column widths */
+.th-id { width: 60px; }
+.th-name { width: 120px; }
+.th-lastname { width: 120px; }
+.th-email { width: 200px; }
+.th-phone { width: 140px; }
+.th-username { width: 100px; }
+.th-age { width: 80px; }
+.th-actions { width: 120px; }
+
+.user-id { 
+  font-weight: 600;
+  color: #667eea;
+  text-align: center;
+}
+
+.user-name-cell, .user-lastname {
+  font-weight: 500;
+  color: #2d3748;
+}
+
+.user-email {
+  color: #667eea;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.user-phone {
+  color: #718096;
+}
+
+.user-username {
+  color: #48bb78;
+  font-weight: 500;
+}
+
+.user-age {
+  color: #ed8936;
+  font-weight: 600;
+  text-align: center;
 }
 
 .user-row {
@@ -570,20 +719,26 @@ export default {
 
 .user-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  justify-content: center;
 }
 
 .action-btn {
-  width: 35px;
-  height: 35px;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.3s ease;
-  font-size: 14px;
+  font-size: 12px;
+  position: relative;
+}
+
+.action-btn:hover {
+  transform: translateY(-2px);
 }
 
 .edit-btn {
@@ -592,7 +747,6 @@ export default {
 }
 
 .edit-btn:hover {
-  transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
 }
 
@@ -602,8 +756,94 @@ export default {
 }
 
 .view-btn:hover {
-  transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(72, 187, 120, 0.3);
+}
+
+.delete-btn {
+  background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+  color: white;
+}
+
+.delete-btn:hover {
+  box-shadow: 0 5px 15px rgba(245, 101, 101, 0.3);
+}
+
+/* Paginación */
+.pagination-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.pagination-info {
+  color: #718096;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  color: #718096;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #667eea;
+  color: white;
+  border-color: #667eea;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-numbers {
+  display: flex;
+  gap: 5px;
+}
+
+.page-number {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  color: #718096;
+  font-weight: 500;
+}
+
+.page-number:hover {
+  background: #f7fafc;
+  border-color: #667eea;
+}
+
+.page-number.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-color: #667eea;
 }
 
 /* Footer */
@@ -680,6 +920,21 @@ export default {
   }
   
   .footer-links {
+    justify-content: center;
+  }
+  
+  .pagination-container {
+    flex-direction: column;
+    gap: 1rem;
+    text-align: center;
+  }
+  
+  .pagination-controls {
+    justify-content: center;
+  }
+  
+  .page-numbers {
+    flex-wrap: wrap;
     justify-content: center;
   }
 }
